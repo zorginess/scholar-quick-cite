@@ -66,3 +66,19 @@
   color: #5f6368;
   font-weight: 600;
 }
+
+.sqc-crossref {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #dadce0;
+}
+
+.sqc-crossref h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.sqc-crossref-status {
+  margin: 0;
+  color: #5f6368;
+}

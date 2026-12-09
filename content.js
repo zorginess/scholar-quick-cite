@@ -44,13 +44,24 @@
       ? url.href
       : '';
 
-    return [
-      ['Title', readText(link)],
-      ['Authors', readText(authors)],
-      ['Publication', readText(publication)],
-      ['Year', readText(row.querySelector('.gsc_a_y'))],
-      ['Article detail URL', detailUrl],
-    ];
+    return {
+      title: readText(link) ?? '',
+      authors: readText(authors) ?? '',
+      publication: readText(publication) ?? '',
+      year: readText(row.querySelector('.gsc_a_y')) ?? '',
+      detailUrl,
+    };
+  }
+
+  function showFields(list, fields) {
+    const entries = fields.flatMap(([label, value]) => {
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      description.textContent = value || 'Unavailable';
+      return [term, description];
+    });
+    list.replaceChildren(...entries);
   }
 
   const popup = document.createElement('div');
@@ -72,14 +83,68 @@
   close.addEventListener('click', () => popup.hidePopover());
 
   const details = document.createElement('dl');
-  popup.append(heading, close, details);
+  const crossref = document.createElement('section');
+  crossref.className = 'sqc-crossref';
+  const crossrefHeading = document.createElement('h3');
+  crossrefHeading.textContent = 'Crossref metadata';
+  const crossrefStatus = document.createElement('p');
+  crossrefStatus.className = 'sqc-crossref-status';
+  crossrefStatus.setAttribute('role', 'status');
+  const enrichedDetails = document.createElement('dl');
+  crossref.append(crossrefHeading, crossrefStatus, enrichedDetails);
+  popup.append(heading, close, details, crossref);
   document.body.append(popup);
 
+  function showLookup(result) {
+    const messages = {
+      loading: 'Looking up Crossref metadata…',
+      success: 'Match found.',
+      ambiguous: 'Multiple Crossref records are similarly plausible. No record was selected.',
+      'missing-doi': 'The closest Crossref record has no valid DOI. No record was selected.',
+      'no-match': 'No high-confidence Crossref match. The Scholar details are shown above.',
+      'rate-limited': 'Crossref is temporarily limiting requests. Try again later.',
+      busy: 'Several lookups are in progress. Try again shortly.',
+      'network-error': 'Could not retrieve Crossref metadata. Close and reopen Cite to try again.',
+    };
+    crossrefStatus.textContent = messages[result.reason] ?? messages[result.status];
+    crossref.dataset.state = result.status;
+    enrichedDetails.replaceChildren();
+    if (result.status !== 'success') {
+      return;
+    }
+    const metadata = result.metadata;
+    const dateFields = [
+      ['Online year', metadata.onlineYear],
+      ['Issue year', metadata.issueYear],
+      ['Print year', metadata.printYear],
+      ['Posted year', metadata.postedYear],
+      ['Article number', metadata.articleNumber],
+    ].filter(([, value]) => value);
+    showFields(enrichedDetails, [
+      ['Metadata source', 'Crossref REST API'],
+      ['Matching confidence', `High (${result.confidence}/100)`],
+      ['Title', metadata.title],
+      ['Authors', metadata.authors.join(', ')],
+      ['DOI', metadata.doi],
+      ['Journal', metadata.journal],
+      ...(metadata.container ? [['Publication container', metadata.container]] : []),
+      ...(metadata.repository ? [['Repository', metadata.repository]] : []),
+      ['Record type', metadata.type],
+      ['Volume', metadata.volume],
+      ['Issue', metadata.issue],
+      ['Pages', metadata.pages],
+      ['Publication year', metadata.year],
+      ...dateFields,
+    ]);
+  }
+
   let activeButton = null;
+  let lookupId = 0;
   popup.addEventListener('beforetoggle', (event) => {
     if (event.newState === 'closed') {
       activeButton?.setAttribute('aria-expanded', 'false');
       activeButton = null;
+      lookupId += 1;
     }
   });
 
@@ -99,17 +164,29 @@
       popup.hidePopover();
     }
 
-    details.replaceChildren();
-    for (const [label, value] of readMetadata(row, cell, link)) {
-      const term = document.createElement('dt');
-      term.textContent = label;
-      const description = document.createElement('dd');
-      description.textContent = value || 'Unavailable';
-      details.append(term, description);
-    }
-
+    const { detailUrl, ...publication } = readMetadata(row, cell, link);
+    showFields(details, [
+      ['Title', publication.title],
+      ['Authors', publication.authors],
+      ['Publication', publication.publication],
+      ['Year', publication.year],
+      ['Article detail URL', detailUrl],
+    ]);
     activeButton = button;
     button.setAttribute('aria-expanded', 'true');
+
+    crossref.hidden = !event.isTrusted;
+    if (event.isTrusted) {
+      const id = ++lookupId;
+      showLookup({ status: 'loading' });
+      chrome.runtime.sendMessage({ type: 'lookup-crossref', publication })
+        .catch(() => ({ status: 'network-error' }))
+        .then((result) => {
+          if (id === lookupId && activeButton === button) {
+            showLookup(result ?? { status: 'network-error' });
+          }
+        });
+    }
   });
 
   syncButtons();

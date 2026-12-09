@@ -1,9 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Scholar Quick Cite",
-  "version": "0.1.0",
-  "description": "Preview publication metadata on Google Scholar author profiles.",
+  "version": "0.2.0",
+  "description": "Preview publication metadata on Google Scholar profiles and look up Crossref records.",
   "minimum_chrome_version": "137",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.crossref.org/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "content_scripts": [
     {
       "matches": ["https://scholar.google.com/citations?*"],

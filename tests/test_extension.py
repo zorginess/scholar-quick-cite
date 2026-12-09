@@ -14,7 +14,7 @@ FIRST_DETAIL = f"{SCHOLAR}/citations?view_op=view_citation&user=fixture&citation
 SECOND_DETAIL = f"{SCHOLAR}/citations?view_op=view_citation&user=fixture&citation_for_view=fixture:second"
 
 
-class ExtensionTests(unittest.TestCase):
+class BrowserFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         profile = cls.enterClassContext(TemporaryDirectory(prefix="scholar-quick-cite-"))
@@ -31,17 +31,22 @@ class ExtensionTests(unittest.TestCase):
         )
         cls.addClassCleanup(cls.context.close)
         browser = cls.context.new_cdp_session(cls.context.pages[0])
-        version = browser.send("Browser.getVersion")["product"]
+        cls.browser_version = browser.send("Browser.getVersion")["product"]
         browser.detach()
-        test_driver = importlib.metadata.version("playwright")
-        print(f"Fixture browser: {version} via Playwright {test_driver}", flush=True)
+        if cls.__name__ == "ExtensionTests":
+            test_driver = importlib.metadata.version("playwright")
+            print(f"Fixture browser: {cls.browser_version} via Playwright {test_driver}", flush=True)
 
     def setUp(self):
         self.page = self.context.new_page()
         self.addCleanup(self.page.close)
         self.responses = {}
         self.requests = []
+        self.crossref_requests = []
+        self.crossref_route = "https://api.crossref.org/**"
         self.page.route("**/*", self.serve_fixture)
+        self.context.route(self.crossref_route, self.mock_crossref)
+        self.addCleanup(self.context.unroute, self.crossref_route, self.mock_crossref)
         self.buttons = self.page.get_by_role("button", name="Cite", exact=True)
         self.popup = self.page.get_by_role("dialog", name="Publication details")
 
@@ -58,12 +63,18 @@ class ExtensionTests(unittest.TestCase):
         self.responses[url] = fixture
         self.page.goto(url)
 
+    def mock_crossref(self, route):
+        self.crossref_requests.append(route.request)
+        route.fulfill(json={"status": "ok", "message": {"items": []}})
+
     def metadata(self):
         expect(self.popup).to_be_visible()
-        labels = self.popup.locator("dt").all_text_contents()
-        values = self.popup.locator("dd").all_text_contents()
+        labels = self.popup.locator(":scope > dl > dt").all_text_contents()
+        values = self.popup.locator(":scope > dl > dd").all_text_contents()
         return dict(zip(labels, values, strict=True))
 
+
+class ExtensionTests(BrowserFixture):
     def test_injects_native_buttons_below_bibliographic_lines(self):
         self.open_fixture()
         expect(self.buttons).to_have_count(2)
@@ -89,7 +100,7 @@ class ExtensionTests(unittest.TestCase):
                 expect(self.buttons).to_have_count(0)
                 expect(self.page.locator("#sqc-publication-details")).to_have_count(0)
 
-    def test_extracts_metadata_and_resolves_relative_detail_url_without_requests(self):
+    def test_extracts_metadata_and_resolves_relative_detail_url_without_page_requests(self):
         self.open_fixture()
         self.buttons.first.click()
         self.assertEqual(self.metadata(), {
