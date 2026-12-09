@@ -1,0 +1,68 @@
+.sqc-cite,
+.sqc-close {
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #1a0dab;
+  cursor: pointer;
+  font: 13px Arial, sans-serif;
+  padding: 2px 0;
+}
+
+.sqc-cite {
+  display: block;
+  margin: 2px 0 0;
+}
+
+.sqc-cite:hover,
+.sqc-close:hover {
+  text-decoration: underline;
+}
+
+.sqc-cite:focus-visible,
+.sqc-close:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+.sqc-popup {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  background: #fff;
+  color: #202124;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+  font: 14px/1.45 Arial, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.sqc-popup h2 {
+  margin: 0 4rem 14px 0;
+  font-size: 18px;
+}
+
+.sqc-close {
+  position: absolute;
+  top: 22px;
+  right: 20px;
+}
+
+.sqc-popup dl,
+.sqc-popup dd {
+  margin: 0;
+}
+
+.sqc-popup dt {
+  margin-top: 10px;
+  color: #5f6368;
+  font-weight: 600;
+}

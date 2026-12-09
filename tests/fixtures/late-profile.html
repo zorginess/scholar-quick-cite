@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Late-loading Scholar profile fixture</title>
+<main>
+  <h1>Fixture Researcher</h1>
+  <button id="load-profile" type="button">Load profile</button>
+</main>
+<template id="publications">
+  <table>
+    <tbody id="gsc_a_b">
+      <tr class="gsc_a_tr">
+        <td class="gsc_a_t">
+          <a class="gsc_a_at" href="/citations?view_op=view_citation&amp;user=fixture&amp;citation_for_view=fixture:late">Stream ecology</a>
+          <div class="gs_gray">A Rivera</div>
+          <div class="gs_gray">Field Reports</div>
+        </td>
+        <td class="gsc_a_y">2023</td>
+      </tr>
+    </tbody>
+  </table>
+</template>
+<script>
+  document.querySelector('#load-profile').addEventListener('click', () => {
+    document.querySelector('main').append(document.querySelector('#publications').content.cloneNode(true));
+  });
+</script>
+</html>

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Scholar Quick Cite",
+  "version": "0.1.0",
+  "description": "Preview publication metadata on Google Scholar author profiles.",
+  "minimum_chrome_version": "137",
+  "content_scripts": [
+    {
+      "matches": ["https://scholar.google.com/citations?*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

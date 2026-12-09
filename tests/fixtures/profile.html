@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fixture Researcher - Google Scholar</title>
+<h1 id="gsc_prf_in">Fixture Researcher</h1>
+<table id="gsc_a_t">
+  <thead>
+    <tr>
+      <th>Title</th>
+      <th>Cited by</th>
+      <th><button id="sort-year" type="button">Year</button></th>
+    </tr>
+  </thead>
+  <tbody id="gsc_a_b">
+    <tr class="gsc_a_tr" id="first-paper">
+      <td class="gsc_a_t">
+        <a class="gsc_a_at" href="/citations?view_op=view_citation&amp;user=fixture&amp;citation_for_view=fixture:first"
+          >Patterns in   coastal ecosystems</a>
+        <div class="gs_gray">A Rivera, M Chen</div>
+        <div class="gs_gray">Marine Research 12 (3), 45–61</div>
+      </td>
+      <td class="gsc_a_c"><a href="/scholar?cites=123">12</a></td>
+      <td class="gsc_a_y"><span>2021</span></td>
+    </tr>
+    <tr class="gsc_a_tr" id="second-paper">
+      <td class="gsc_a_t">
+        <a class="gsc_a_at" href="?view_op=view_citation&amp;user=fixture&amp;citation_for_view=fixture:second">Field notes &lt;draft&gt;</a>
+        <div class="gs_gray">M Chen</div>
+        <div class="gs_gray"></div>
+      </td>
+      <td class="gsc_a_c"></td>
+      <td class="gsc_a_y"></td>
+    </tr>
+  </tbody>
+</table>
+<button id="gsc_bpf_more" type="button">Show more</button>
+
+<template id="more-papers">
+  <tr class="gsc_a_tr" id="third-paper">
+    <td class="gsc_a_t">
+      <a class="gsc_a_at" href="/citations?user=fixture&amp;view_op=view_citation&amp;citation_for_view=fixture:third">Measuring shoreline change</a>
+      <div class="gs_gray">J Okafor</div>
+      <div class="gs_gray">Coastal Studies 5, 2–14</div>
+    </td>
+    <td class="gsc_a_c"></td>
+    <td class="gsc_a_y"><span>2024</span></td>
+  </tr>
+</template>
+
+<script>
+  const list = document.querySelector('#gsc_a_b');
+  document.querySelector('#sort-year').addEventListener('click', () => {
+    const year = (row) => Number(row.querySelector('.gsc_a_y').textContent);
+    list.append(...Array.from(list.rows).sort((a, b) => year(b) - year(a)));
+  });
+  document.querySelector('#gsc_bpf_more').addEventListener('click', (event) => {
+    event.currentTarget.disabled = true;
+    setTimeout(() => {
+      list.append(document.querySelector('#more-papers').content.cloneNode(true));
+    }, 0);
+  });
+</script>
+</html>
