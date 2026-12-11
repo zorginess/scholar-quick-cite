@@ -1,2 +1,15 @@
 .venv/
 __pycache__/
+
+# Local release outputs and extension signing keys.
+dist/
+*.pem
+*.crx
+
+# Local operating-system files and credential stores.
+.DS_Store
+.env
+.env.*
+*.key
+*.p12
+*.pfx

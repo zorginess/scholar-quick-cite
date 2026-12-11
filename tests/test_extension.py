@@ -48,7 +48,7 @@ class BrowserFixture(unittest.TestCase):
         self.context.route(self.crossref_route, self.mock_crossref)
         self.addCleanup(self.context.unroute, self.crossref_route, self.mock_crossref)
         self.buttons = self.page.get_by_role("button", name="Cite", exact=True)
-        self.popup = self.page.get_by_role("dialog", name="Publication details")
+        self.popup = self.page.get_by_role("dialog", name="Cite publication")
 
     def serve_fixture(self, route):
         url = route.request.url
@@ -69,8 +69,10 @@ class BrowserFixture(unittest.TestCase):
 
     def metadata(self):
         expect(self.popup).to_be_visible()
-        labels = self.popup.locator(":scope > dl > dt").all_text_contents()
-        values = self.popup.locator(":scope > dl > dd").all_text_contents()
+        if not self.popup.locator("details").evaluate("(details) => details.open"):
+            self.popup.get_by_text("Detailed metadata").click()
+        labels = self.popup.locator(".sqc-scholar-fields > dt").all_text_contents()
+        values = self.popup.locator(".sqc-scholar-fields > dd").all_text_contents()
         return dict(zip(labels, values, strict=True))
 
 
@@ -188,7 +190,7 @@ class ExtensionTests(BrowserFixture):
         self.open_fixture()
         self.buttons.first.click()
         expect(self.popup).to_be_visible()
-        self.popup.locator("dd").first.click()
+        self.popup.get_by_role("region", name="Citation preview").click()
         expect(self.popup).to_be_visible()
         self.page.get_by_role("button", name="Show more").click()
         expect(self.popup).to_be_hidden()

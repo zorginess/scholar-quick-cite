@@ -2,7 +2,10 @@ import { namedEntities } from './title-entities.js';
 
 const MINIMUM_SCORE = 85;
 const MINIMUM_LEAD = 12;
+const BOOK_TYPES = new Set(['book', 'edited-book', 'reference-book', 'monograph']);
 const PREPRINT_VENUE = /\b(?:pre[ -]?prints?|arxiv|biorxiv|medrxiv|chemrxiv|ssrn|research square|techrxiv|europe pmc preprints)\b/iu;
+const RUSSIAN_PREPRINT = /(?<!\p{L})препринт(?:ы)?(?!\p{L})/iu;
+const TRUNCATED_AUTHORS = /(?:\.{3}|…|\bet\s+al\.?|(?<!\p{L})и\s+др\.?)\s*$/iu;
 const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾';
 const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎';
 const SCRIPT_CHARACTERS = '0123456789+-=()';
@@ -67,16 +70,27 @@ function plainTitle(value) {
   const markup = (typeof value === 'string' ? value : '')
     .replace(/<(?:[\w-]+:)?annotation(?:-xml)?\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?annotation(?:-xml)?>/gi, '')
     .replace(/<\/?(?:jats:)?(?:i|b|em|strong|italic|bold|sc|small-caps|monospace|underline|inline-formula)\b[^>]*>/gi, '')
-    .replace(/<(?:[\w-]+:)?(msub|msup|mfrac)\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?\1>/gi, (match, kind, body) => {
-      const pair = /^\s*<(?:[\w-]+:)?(mi|mn|mo)\b[^>]*>([^<]*)<\/(?:[\w-]+:)?\1>\s*<(?:[\w-]+:)?(mi|mn|mo)\b[^>]*>([^<]*)<\/(?:[\w-]+:)?\3>\s*$/i.exec(body);
-      if (!pair) {
+    .replace(/<(?:[\w-]+:)?(msubsup|msub|msup|mfrac|msqrt)\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?\1>/gi, (match, kind, body) => {
+      const leaf = /<(?:[\w-]+:)?(mi|mn|mo)\b[^>]*>([^<]*)<\/(?:[\w-]+:)?\1>/gi;
+      const children = Array.from(body.matchAll(leaf), (part) => part[2]);
+      if (body.replace(leaf, '').trim()) {
         return match;
       }
-      const [, , base, , script] = pair;
-      if (kind.toLowerCase() === 'mfrac') {
+      const [base, script, upper] = children;
+      const operator = kind.toLowerCase();
+      if (operator === 'msqrt' && children.length) {
+        return '√(' + children.join('') + ')';
+      }
+      if (operator === 'msubsup' && children.length === 3) {
+        return base + scriptText(script, SUBSCRIPTS, '_') + scriptText(upper, SUPERSCRIPTS, '^');
+      }
+      if (children.length !== 2 || operator === 'msubsup' || operator === 'msqrt') {
+        return match;
+      }
+      if (operator === 'mfrac') {
         return base + '/' + script;
       }
-      return base + (kind.toLowerCase() === 'msup'
+      return base + (operator === 'msup'
         ? scriptText(script, SUPERSCRIPTS, '^')
         : scriptText(script, SUBSCRIPTS, '_'));
     })
@@ -130,8 +144,8 @@ function words(value) {
 }
 
 function readVisibleAuthors(value) {
-  const truncated = /(?:\.{3}|…|\bet\s+al\.?)\s*$/iu.test(value);
-  const names = value.replace(/(?:\.{3}|…|\bet\s+al\.?)\s*$/iu, '')
+  const truncated = TRUNCATED_AUTHORS.test(value);
+  const names = value.replace(TRUNCATED_AUTHORS, '')
     .split(/[,;]+/u)
     .map(text)
     .filter(Boolean);
@@ -191,7 +205,18 @@ function workYears(work) {
 function venues(work, isPosted) {
   const containers = [...array(work['container-title']), ...array(work['short-container-title'])];
   const repositories = [...array(work.institution).map((entry) => entry?.name), work['group-title']];
-  return isPosted ? [...repositories, ...containers] : containers;
+  if (isPosted) {
+    return [...repositories, ...containers];
+  }
+  if (work.type === 'proceedings-article') {
+    const names = [...containers, work.event?.name];
+    // Scholar can omit IEEE's leading year and "Conference on" from an
+    // acronym-qualified venue. Keep the full venue name and acronym together.
+    const aliases = names.map((name) => plainTitle(name)
+      .match(/^(?:\d{4} )?IEEE Conference on (.+ \([A-Z][A-Z0-9-]+\))$/u)?.[1]);
+    return [...names, ...aliases];
+  }
+  return BOOK_TYPES.has(work.type) ? [...containers, work.publisher] : containers;
 }
 
 function venueMatches(publication, venue, posted) {
@@ -202,8 +227,8 @@ function venueMatches(publication, venue, posted) {
   }
   // A row typically appends volume, issue and pagination after the venue.
   const next = actual[expected.length];
-  return !next || /^(?:[a-z]?\d|vol$|volume$|issue$|no$|pp?$)/u.test(next) ||
-    (posted && /^(?:preprints?|doi|arxiv)$/u.test(next));
+  return !next || /^(?:[a-zа-я]?\d|vol$|volume$|issue$|no$|pp?$|том$|т$|вып$|номер$|с$|стр$)/u.test(next) ||
+    (posted && /^(?:preprints?|препринты?|doi|arxiv)$/u.test(next));
 }
 
 function scoreWork(row, work) {
@@ -224,7 +249,10 @@ function scoreWork(row, work) {
   if ((row.preprint && !posted) || (row.publication && !row.preprint && posted)) {
     return null;
   }
-  const authors = array(work.author);
+  // A designated edited volume may appear on its editor's profile under the editor's name.
+  const authors = array(work.author).length || !['edited-book', 'reference-book'].includes(work.type)
+    ? array(work.author)
+    : array(work.editor);
   if (row.authors.length && authors.length &&
       !row.authors.every((name, index) => matchesAuthor(name, authors[index]))) {
     return null;
@@ -232,7 +260,7 @@ function scoreWork(row, work) {
   const authorMatch = row.authors.length > 0 && authors.length >= row.authors.length;
   const names = venues(work, posted).filter((name) => text(name));
   const venueMatch = names.some((venue) => venueMatches(row.publication, venue, posted));
-  const genericPreprint = /^(?:pre[ -]?print|pre[ -]?prints)$/iu.test(row.publication);
+  const genericPreprint = /^(?:pre[ -]?prints?|препринты?)$/iu.test(row.publication);
   if (row.publication && names.length && !venueMatch && !genericPreprint) {
     return null;
   }
@@ -256,6 +284,24 @@ function formatAuthor(author) {
     [text(author?.given), text(author?.family), text(author?.suffix)].filter(Boolean).join(' ');
 }
 
+function creators(values) {
+  return array(values).flatMap((value) => {
+    const literal = text(value?.name);
+    const given = text(value?.given);
+    const family = text(value?.family);
+    const suffix = text(value?.suffix);
+    if (literal || (!family && given)) {
+      return [{ literal: literal || given }];
+    }
+    return family ? [{ family, ...(given && { given }), ...(suffix && { suffix }) }] : [];
+  });
+}
+
+function publicationUrl(value) {
+  const url = URL.parse(text(value));
+  return url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+}
+
 function enrichedMetadata({ work, score, doi, title, years, posted }) {
   const repository = array(work.institution).map((institution) => text(institution?.name)).find(Boolean);
   const container = plainTitle(array(work['container-title'])[0]);
@@ -267,11 +313,23 @@ function enrichedMetadata({ work, score, doi, title, years, posted }) {
     metadata: {
       title,
       authors: array(work.author).map(formatAuthor).filter(Boolean),
+      creators: creators(work.author),
+      editors: creators(work.editor),
       doi,
       journal: isJournal ? container : '',
       container: !posted && !isJournal ? container : '',
       repository: posted ? repository || text(work['group-title']) || container : '',
       type: text(work.subtype) || text(work.type),
+      publicationType: BOOK_TYPES.has(work.type) ? 'book'
+        : posted && work.subtype === 'preprint' ? 'preprint' : text(work.type),
+      publisher: plainTitle(work.publisher),
+      publisherPlace: text(work['publisher-location']),
+      event: plainTitle(work.event?.name),
+      eventPlace: text(work.event?.location),
+      isbn: array(work.ISBN).map(text).find(Boolean),
+      issn: array(work.ISSN).map(text).find(Boolean),
+      language: text(work.language),
+      url: publicationUrl(work.URL),
       volume: text(work.volume) || text(issue?.volume) || text(issue?.['journal-volume']?.volume),
       issue: text(work.issue) || text(issue?.issue),
       pages: text(work.page),
@@ -290,13 +348,29 @@ export function firstVisibleAuthors(value) {
   return readVisibleAuthors(value).slice(0, 2).join(' ');
 }
 
+export function crossrefRequestUrl(publication, contact = '') {
+  const url = new URL('https://api.crossref.org/works');
+  const query = [
+    [publication.title, 350],
+    [firstVisibleAuthors(publication.authors), 120],
+    [publication.publication, 160],
+    [publication.year, 4],
+  ].map(([value, limit]) => Array.from(value).slice(0, limit).join('')).filter(Boolean);
+  url.searchParams.set('query.bibliographic', query.join(' '));
+  url.searchParams.set('rows', '10');
+  if (contact) {
+    url.searchParams.set('mailto', contact);
+  }
+  return url;
+}
+
 export function findMatch(publication, works) {
   const year = /^\d{4}$/u.test(publication.year) ? Number(publication.year) : null;
   const row = {
     title: titleKey(renderSimpleTex(publication.title)),
     authors: readVisibleAuthors(publication.authors),
     publication: publication.publication,
-    preprint: PREPRINT_VENUE.test(publication.publication),
+    preprint: PREPRINT_VENUE.test(publication.publication) || RUSSIAN_PREPRINT.test(publication.publication),
     year,
   };
   const candidates = works.map((work) => scoreWork(row, work)).filter(Boolean)

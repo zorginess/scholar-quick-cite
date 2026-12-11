@@ -41,6 +41,8 @@ class CrossrefFixture(BrowserFixture):
         self.held_routes = []
         self.section = self.popup.locator(".sqc-crossref")
         self.status = self.section.get_by_role("status")
+        self.crossref_fields = self.popup.locator(".sqc-crossref-fields")
+        self.scholar_fields = self.popup.locator(".sqc-scholar-fields")
 
     def mock_crossref(self, route):
         self.crossref_requests.append(route.request)
@@ -77,18 +79,43 @@ class CrossrefFixture(BrowserFixture):
 
     def enriched(self):
         expect(self.section).to_have_attribute("data-state", "success")
-        labels = self.section.locator("dt").all_text_contents()
-        values = self.section.locator("dd").all_text_contents()
+        labels = self.crossref_fields.locator("dt").all_text_contents()
+        values = self.crossref_fields.locator("dd").all_text_contents()
         return dict(zip(labels, values, strict=True))
 
     def assert_no_match(self, status_text):
         expect(self.section).to_have_attribute("data-state", "no-match")
         expect(self.status).to_contain_text(status_text)
-        expect(self.section.locator("dd")).to_have_count(0)
-        expect(self.popup.locator(":scope > dl > dd").first).to_be_visible()
+        expect(self.crossref_fields.locator("dd")).to_have_count(0)
+        expect(self.popup.locator(".sqc-source")).to_contain_text("Google Scholar")
+        self.assertTrue(self.metadata()["Title"])
 
 
 class CrossrefTests(CrossrefFixture):
+    def test_matches_ieee_proceedings_when_scholar_omits_the_organizer_prefix(self):
+        title = "Deep Residual Learning for Image Recognition"
+        venue = "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+        doi = "10.1109/cvpr.2016.90"
+        self.works = [article(title, **{
+            "author": [{"given": given, "family": family} for given, family in (
+                ("Kaiming", "He"), ("Xiangyu", "Zhang"), ("Shaoqing", "Ren"), ("Jian", "Sun"),
+            )],
+            "type": "proceedings-article", "DOI": doi, "container-title": [venue],
+            "short-container-title": [], "event": {"name": venue},
+            "published": date(2016), "page": "770-778",
+        })]
+        authors = "K He, X Zhang, S Ren, J Sun"
+        self.open_paper(title, authors=authors,
+                        publication="Computer Vision and Pattern Recognition (CVPR), 2016, 2016", year="2016")
+        self.buttons.first.click()
+        self.assertEqual(self.enriched()["DOI"], doi)
+
+        self.page.keyboard.press("Escape")
+        self.set_paper(title, authors=authors,
+                       publication="Computer Vision and Pattern Recognition (CVPR) Workshops, 2016", year="2016")
+        self.buttons.first.click()
+        self.assert_no_match("No high-confidence Crossref match")
+
     def test_exact_match_retrieves_fields_from_the_service_worker_only_on_click(self):
         title = "Patterns in coastal ecosystems"
         self.open_fixture()
@@ -96,7 +123,7 @@ class CrossrefTests(CrossrefFixture):
         self.assertEqual(self.crossref_requests, [])
         self.buttons.first.evaluate("(button) => button.click()")
         expect(self.popup).to_be_visible()
-        expect(self.section).to_be_hidden()
+        expect(self.status).to_be_empty()
         self.assertEqual(self.crossref_requests, [])
         self.page.keyboard.press("Escape")
 
@@ -105,7 +132,7 @@ class CrossrefTests(CrossrefFixture):
             self.buttons.first.click()
         expect(self.section).to_have_attribute("data-state", "loading")
         expect(self.status).to_contain_text("Looking up")
-        expect(self.popup.locator(":scope > dl > dd").first).to_have_text(title)
+        expect(self.scholar_fields.locator("dd").first).to_have_text(title)
         self.works = [article(title)]
         self.fulfill(self.held_routes.pop())
         result = self.enriched()
@@ -130,6 +157,32 @@ class CrossrefTests(CrossrefFixture):
         self.assertIn("A Rivera", query)
         self.assertNotIn("scholar.google.com", query)
         self.assertNotIn("referer", request.headers)
+
+    def test_edited_book_retains_editor_role_without_fabricating_an_author(self):
+        title = "Collected ocean studies"
+        self.works = [article(title, **{
+            "type": "edited-book", "author": [], "editor": [{"given": "Ana", "family": "Rivera"}],
+            "container-title": [], "short-container-title": [], "publisher": "Fixture Press",
+        })]
+        self.open_paper(title, authors="A Rivera", publication="Fixture Press")
+        self.buttons.first.click()
+        result = self.enriched()
+        self.assertEqual(result["Authors"], "Unavailable")
+        self.assertEqual(result["Editors"], "Ana Rivera")
+        self.popup.get_by_label("Citation format").select_option("bib")
+        expect(self.popup.get_by_role("region")).to_contain_text("editor = {Rivera, Ana}")
+
+    def test_mathml_combined_scripts_and_radicals_preserve_visible_notation(self):
+        title = "Ion N₂⁺ at √(x+1)"
+        self.works = [article(
+            "Ion <mml:math><mml:msubsup><mml:mi>N</mml:mi><mml:mn>2</mml:mn>"
+            "<mml:mo>+</mml:mo></mml:msubsup></mml:math> at "
+            "<mml:math><mml:msqrt><mml:mi>x</mml:mi><mml:mo>+</mml:mo>"
+            "<mml:mn>1</mml:mn></mml:msqrt></mml:math>"
+        )]
+        self.open_paper(title)
+        self.buttons.first.click()
+        self.assertEqual(self.enriched()["Title"], title)
 
     def test_matches_truncated_scholar_authors_and_displays_entire_deposit(self):
         title = "Longitudinal patterns in coastal ecosystems"
@@ -318,7 +371,7 @@ class CrossrefTests(CrossrefFixture):
             self.buttons.first.click()
         expect(self.section).to_have_attribute("data-state", "loading")
         self.buttons.nth(1).click()
-        expect(self.popup.locator(":scope > dl > dd").first).to_have_text("Field notes <draft>")
+        expect(self.scholar_fields.locator("dd").first).to_have_text("Field notes <draft>")
 
         self.works = [article(title)]
         with self.context.expect_event("request", predicate=is_works_request):

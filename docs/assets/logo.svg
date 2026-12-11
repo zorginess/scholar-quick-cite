@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Scholar Quick Cite</title>
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#123666"/>
+  <path d="M46 38h26l12 12v35a5 5 0 0 1-5 5H46a5 5 0 0 1-5-5V43a5 5 0 0 1 5-5Z" fill="#fff"/>
+  <path d="M72 38v12h12" fill="none" stroke="#9fc9ff" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M50 62a7 7 0 0 1 7-7v3a4 4 0 0 0-4 4h4v8h-7zm13 0a7 7 0 0 1 7-7v3a4 4 0 0 0-4 4h4v8h-7z" fill="#2366bf"/>
+  <path d="M51 79h23" stroke="#78aef2" stroke-width="3" stroke-linecap="round"/>
+</svg>

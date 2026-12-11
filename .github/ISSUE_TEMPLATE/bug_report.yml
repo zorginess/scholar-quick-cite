@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a problem with the citation dialog, export, matching, or Zotero.
+body:
+  - type: markdown
+    attributes:
+      value: Please use a public example and remove credentials, personal paths, and private library data. Report security issues privately as described in SECURITY.md.
+  - type: input
+    id: versions
+    attributes:
+      label: Extension version, Chrome version, and operating system
+      placeholder: Extension 1.0.0, Chrome 137, macOS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a public example DOI and format when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: zotero
+    attributes:
+      label: Zotero version, if relevant

@@ -1,22 +1,58 @@
+<img src="docs/assets/logo.svg" alt="Scholar Quick Cite logo" width="88" height="88">
+
 # Scholar Quick Cite
 
-Scholar Quick Cite is a Manifest V3 extension that adds a small blue **Cite** button below each publication on a Google Scholar author profile. The popup immediately shows the Scholar title, authors, publication, year, and article detail URL. Clicking **Cite** also looks up the publication in Crossref. When the match is strong, the popup displays the source, confidence score, and the deposited metadata, including all available authors, DOI, journal, volume, issue, pages, and publication year. Press **Escape**, click **Close**, or click outside the preview to dismiss it.
+**Built by a researcher, for researchers.**
 
-## Load the unpacked extension on macOS
+Copy citations directly from Google Scholar author profiles. Open **Cite** below a publication to preview a reference, copy its DOI, download a citation file, or save a matched work to Zotero Desktop.
 
-1. Open Google Chrome 137 or later.
-2. Enter `chrome://extensions` in the address bar and press **Return**.
-3. Turn on **Developer mode** in the upper-right corner.
-4. Click **Load unpacked**. In the folder picker, press **Command–Shift–G**, enter the path to your `scholar-quick-cite` folder, and press **Return**.
-5. Select the folder containing `manifest.json`. Check that **Scholar Quick Cite** appears and is enabled.
-6. Open a researcher’s profile on `https://scholar.google.com/citations?user=…`. If the profile was already open, reload it. Click **Cite** below a publication to open the preview.
-7. After editing or updating the extension, click **Reload** on its card in `chrome://extensions` and refresh the author profile tab. Phase 2 adds access to `https://api.crossref.org` and local extension storage.
+Free and open source. No accounts, ads, or tracking. The project is independent of Google, Google Scholar, and Zotero.
 
-For screenshots of the Extensions page, see [Chrome’s guide to loading unpacked extensions](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+| Citation preview | GOST in Russian |
+| --- | --- |
+| ![Actual citation dialog showing APA, Zotero, and exports on a demo author profile](docs/assets/citation-dialog.png) | ![Actual citation dialog showing a Russian GOST bibliography entry on a demo author profile](docs/assets/gost-dialog.png) |
 
-## Run the automated tests
+The screenshots show the running extension in Chromium with local demonstration records and simulated Crossref responses.
 
-From the repository root with Python 3.11 or later, run
+## Install in Chrome
+
+1. From this repository’s **Releases** tab, download the extension ZIP and its SHA-256 file from the same release. Extract the ZIP.
+2. In Chrome 137 or later, open `chrome://extensions`, turn on **Developer mode**, and choose **Load unpacked**.
+3. Select the extracted folder containing `manifest.json`. Open or refresh a Google Scholar author profile and click **Cite** under a publication.
+
+For a source checkout, load the repository root in step 3. After updating an unpacked installation, select **Reload** on the Extensions page and refresh Scholar. [Chrome’s unpacked installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+
+## Citation formats
+
+- APA 7th edition, MLA 9th edition, and Chicago 18th edition author-date
+- Harvard Cite Them Right 12th edition
+- GOST R 7.0.5–2008 in English or Russian
+- UTF-8 BibTeX and RIS, as previews and downloadable files
+
+The GOST selector changes reference terms and preserves the source language and spelling of publication metadata. The extension uses a single-entry adaptation of the upstream numeric CSL style. It omits list numbering, retains available author surnames, and includes deposited DOIs. The tests cover common reference examples. Specialized sources and full standards validation remain outside that coverage. [GOST reference standard and examples](https://lib.susu.ru/wp-content/uploads/2022/11/gost7.0.5-2008.pdf) · [Style attribution](THIRD_PARTY_NOTICES.md)
+
+## Zotero
+
+For direct saving, open **Zotero Desktop 10 or later**. In **Settings → Advanced**, enable **Allow other applications on this computer to communicate with Zotero**. Open a supported, high-confidence Crossref match, select **Save to Zotero…**, review the title, and approve the Chrome localhost and Zotero write prompts when shown. The record goes to **My Library**. The Zotero Connector is optional.
+
+For older versions or file-based workflows, download **BibTeX** or **RIS**, then choose **File → Import → A file** in Zotero. Zotero also accepts raw citation data through **File → Import from Clipboard**. [Zotero Local API](https://www.zotero.org/support/dev/web_api/v3/local_api) · [Zotero file import](https://www.zotero.org/support/kb/importing_standardized_formats)
+
+## Privacy and limitations
+
+- A **Cite** click may send a limited bibliographic query to Crossref. Successful matches can be cached on the device for up to 30 days. Citation rendering, clipboard writes, and file generation run locally.
+- Direct Zotero saving uses optional localhost access and Zotero’s own write authorization. Its duplicate check compares normalized DOIs in the personal library and can stop if a consistent scan cannot be completed.
+- Scholar may provide abbreviated or incomplete authors. High-confidence Crossref matches use the deposited author list and original order. Otherwise, the extension uses visible Scholar fields and omits missing details.
+- Verify complex notation and incomplete references against the source. Zotero may import preprints from plain BibTeX or RIS as manuscripts. Direct saving uses the native Preprint type.
+
+[Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [Metadata evaluation](METADATA_SOURCES.md)
+
+## Report a bug or suggest an improvement
+
+On GitHub, choose **Bug report** or **Feature request**. Include the extension and browser versions and concise reproduction steps. Use public example records where possible and redact private profile, library, or credential details. [Project issues](https://github.com/zorginess/scholar-quick-cite/issues) · [Private security reporting instructions](SECURITY.md)
+
+## License and development
+
+The project is licensed under [AGPL-3.0-or-later](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled licenses and attribution.
 
 ```sh
 python3 -m venv .venv
@@ -26,17 +62,4 @@ python -m playwright install chromium
 python -m unittest discover -s tests -v
 ```
 
-Playwright loads the unpacked extension in headless Chromium, serves local Scholar HTML fixtures, and intercepts Crossref requests from the extension service worker. Phase 1 tests cover the profile interface and existing interactions. Phase 2 tests cover the matching decisions, worker requests, popup states, caching, and rate-limit handling with mocked responses.
-
-## Crossref lookup
-
-- A Manifest V3 service worker sends a bibliographic query containing the title, up to two visible author names, publication text, and year. It queries only Crossref and only on a user-initiated **Cite** click. Successful matches are cached in local storage for up to 30 days, with a maximum of 200 entries. Identical in-flight lookups share one request.
-- The matcher compares the first ten Crossref results. It awards up to 55 points for the normalized title, 22 for compatible displayed authors in order, 13 for the journal or repository, and 10 for a matching deposited year. A match needs a valid DOI, at least 85 points, author evidence, venue or year evidence, and a lead of at least 12 points over any similarly plausible record with a different DOI. The score is a heuristic on a 100-point scale.
-- The matcher uses Scholar’s visible author prefix, normalizes Unicode and common title markup, and checks a Scholar year against the dates Crossref provides. The popup prefers the deposited issue or print year for a journal article and the posted year for a preprint. It lists deposited online, issue, print, and posted years separately when present.
-- Requests use Crossref’s public pool by default, with one lookup in flight and at least 1.1 seconds between request starts. The worker honors `Retry-After` for HTTP 429 and 503 and waits for another user click before trying again. Maintainers can set `CROSSREF_CONTACT` in `background.js` to a real public contact email to use Crossref’s recommended polite pool. Crossref receives that address as the `mailto` parameter. [Crossref access and authentication](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/)
-
-## Scope and limitations
-
-- The content script runs on author publication lists at `https://scholar.google.com/citations` and reads the visible profile rows. It makes no requests to Scholar.
-- Crossref enrichment depends on deposited metadata and the quality of the visible Scholar fields. Works indexed elsewhere, heavily abbreviated titles or venues, and complex formula markup may yield no match. Missing fields display as **Unavailable**. Ambiguous, low-confidence, and missing-DOI candidates stay unresolved.
-- Phase 1 was manually verified on live Scholar in Chromium and Google Chrome. Phase 2 was tested with mocked Crossref responses. Citation formatting is outside this phase.
+[Changelog](CHANGELOG.md) · [Validation benchmark](benchmark/README.md) · [Release and acceptance instructions](RELEASE.md) · [Official distribution policy](OFFICIAL_DISTRIBUTION.md)

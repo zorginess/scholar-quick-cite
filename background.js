@@ -1,8 +1,9 @@
-import { findMatch, firstVisibleAuthors } from './crossref-match.js';
+import { findMatch, crossrefRequestUrl } from './crossref-match.js';
+import { formatCitation } from './citation-styles.js';
+import { zoteroItem } from './zotero.js';
 
-const CROSSREF_WORKS = 'https://api.crossref.org/works';
 const CROSSREF_CONTACT = ''; // A public maintainer email enables Crossref's polite pool.
-const CACHE_KEY = 'crossrefMatchesV1';
+const CACHE_KEY = 'crossrefMatchesV2';
 const CACHE_LIFETIME = 30 * 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 200;
 const REQUEST_INTERVAL = 1100;
@@ -12,6 +13,9 @@ const DEFAULT_BACKOFF = 60_000;
 const MAX_OUTSTANDING = 4;
 
 const pending = new Map();
+const zoteroQueue = new Map();
+const zoteroPage = chrome.runtime.getURL('zotero-save.html');
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 let queue = Promise.resolve();
 let lastRequestAt = 0;
 let backoffUntil = 0;
@@ -26,7 +30,8 @@ function readPublication(value) {
 
 async function getCache() {
   const values = await chrome.storage.local.get(CACHE_KEY).catch(() => ({}));
-  return values[CACHE_KEY] ?? [];
+  const cache = values[CACHE_KEY];
+  return Array.isArray(cache) ? cache.filter((entry) => entry?.result?.status === 'success') : [];
 }
 
 async function saveMatch(key, result) {
@@ -35,22 +40,6 @@ async function saveMatch(key, result) {
   const recent = cache.filter((entry) => entry.key !== key && entry.expires > now);
   const next = [{ key, result, expires: now + CACHE_LIFETIME }, ...recent.slice(0, MAX_CACHE_ENTRIES - 1)];
   await chrome.storage.local.set({ [CACHE_KEY]: next }).catch(() => {});
-}
-
-function requestUrl(publication) {
-  const url = new URL(CROSSREF_WORKS);
-  const query = [
-    [publication.title, 350],
-    [firstVisibleAuthors(publication.authors), 120],
-    [publication.publication, 160],
-    [publication.year, 4],
-  ].map(([value, limit]) => Array.from(value).slice(0, limit).join('')).filter(Boolean);
-  url.searchParams.set('query.bibliographic', query.join(' '));
-  url.searchParams.set('rows', '10');
-  if (CROSSREF_CONTACT) {
-    url.searchParams.set('mailto', CROSSREF_CONTACT);
-  }
-  return url;
 }
 
 async function pauseRequests(response) {
@@ -75,7 +64,7 @@ async function search(publication) {
   const name = 'ScholarQuickCite/' + chrome.runtime.getManifest().version;
   const agent = CROSSREF_CONTACT ? name + ' (mailto:' + CROSSREF_CONTACT + ')' : name;
   lastRequestAt = Date.now();
-  const response = await fetch(requestUrl(publication), {
+  const response = await fetch(crossrefRequestUrl(publication, CROSSREF_CONTACT), {
     headers: { Accept: 'application/json', Agent: agent },
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
@@ -132,13 +121,60 @@ function lookup(publication) {
   return result;
 }
 
+async function openZoteroSave(record) {
+  const item = record && zoteroItem(record);
+  if (!item) {
+    return false;
+  }
+  const token = crypto.randomUUID();
+  const now = Date.now();
+  for (const [id, draft] of zoteroQueue) {
+    if (draft.expires <= now) {
+      zoteroQueue.delete(id);
+    }
+  }
+  if (zoteroQueue.size >= 10) {
+    zoteroQueue.delete(zoteroQueue.keys().next().value);
+  }
+  zoteroQueue.set(token, { item, expires: now + 60_000 });
+  try {
+    await chrome.tabs.create({ url: zoteroPage + '#' + token });
+    return true;
+  } catch {
+    zoteroQueue.delete(token);
+    return false;
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0) {
+    return;
+  }
   const page = URL.parse(sender.url ?? '');
-  if (message?.type !== 'lookup-crossref' || sender.id !== chrome.runtime.id ||
-      page?.origin !== 'https://scholar.google.com' || page.pathname !== '/citations' || sender.frameId !== 0) {
+  if (message?.type === 'get-zotero-item' && sender.url?.split('#')[0] === zoteroPage) {
+    const draft = zoteroQueue.get(message.token);
+    zoteroQueue.delete(message.token);
+    sendResponse(draft?.expires > Date.now() ? draft.item : null);
+    return;
+  }
+  if (page?.origin !== 'https://scholar.google.com' || page.pathname !== '/citations') {
     return;
   }
 
-  lookup(readPublication(message.publication)).then(sendResponse, () => sendResponse({ status: 'network-error' }));
-  return true;
+  if (message?.type === 'format-citation') {
+    formatCitation(message.format, message.item, message.language).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
+  if (message?.type === 'lookup-crossref') {
+    lookup(readPublication(message.publication)).then(sendResponse, () => sendResponse({ status: 'network-error' }));
+    return true;
+  }
+  if (message?.type === 'open-zotero-save') {
+    openZoteroSave(message.record).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+  if (message?.type === 'open-about') {
+    chrome.runtime.openOptionsPage().then(() => sendResponse(true), () => sendResponse(false));
+    return true;
+  }
 });

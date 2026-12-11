@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement to the citation workflow.
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What workflow would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What change would help?
+      description: Include a public example if useful.
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+# Security policy and 1.0.0 review
+
+Report security concerns privately to the maintainer through the official repository's private vulnerability reporting once enabled. Until the release identity is published, use an already verified maintainer contact. Include the extension version and a minimal, redacted reproduction. Keep Zotero keys, browser profiles, publication lists containing private data, and other credentials out of reports.
+
+| Area | Review outcome |
+| --- | --- |
+| Manifest and CSP | Manifest V3 uses local module and content scripts, with self-only script sources and blocked objects, frames, forms, and base URL changes in extension pages. The connection policy allows local assets, Crossref and the fixed Zotero endpoint. Required access covers storage and the Crossref host. Chrome grants localhost access at save time. |
+| Untrusted metadata | Publication details are inserted as text. Rich CSL output is parsed in an inert template and rebuilt as text and a small set of formatting tags without attributes. Direct Zotero submissions are mapped to explicit item fields. External metadata URLs included in records are limited to HTTP(S) without embedded user information. |
+| Clipboard and files | Trusted button interactions initiate clipboard writes and downloads. Download names use a bounded ASCII stem, deterministic suffix and a fixed extension. RIS flattens line separators in field values. BibTeX escapes special characters and protects title capitalization. |
+| Official project links | The About controls run on an extension-origin page. A trusted interaction opens the bundled, validated URL with `noopener,noreferrer`. The validator accepts canonical HTTPS GitHub repository and Chrome Web Store listing URLs and rejects credentials, ports, queries and fragments. |
+| Zotero | The client uses the documented loopback API, rejects HTTP redirects, binds writes to the reported server ID and discards keys after use. Duplicate checks inspect the personal library up to 10,000 top-level items, compare normalized DOI fields and DOI lines in Extra, and stop before writing when the scan cannot finish. Concurrent saves from this extension are serialized. A sync or edit in another client can still race the check and write. |
+| Cache | Extension storage is restricted to trusted extension contexts. Cache reads validate the expected shape and cache hits have a bounded reuse window. Zotero handoff tokens are one-time, expire in memory, and are consumed only by the extension confirmation page. |
+| Bundled dependencies | citeproc-js and CSL files are pinned, locally packaged and covered by the release allowlist and vendor SHA-256 checks. Each dependency's license is listed in the third-party notices. |
+| Secrets and telemetry | Source, manifest and packaging inputs should be scanned before each release. This repository has no telemetry, injected remote scripts, project backend or credentials required for extension setup. |
+
+Google Scholar owns the page that hosts the citation dialog and can modify or obscure that UI. Trust the extension's own About and Zotero confirmation tabs for identity-sensitive actions. Chrome's optional localhost grant covers the host, while extension code targets port 23119. Zotero controls availability, authorization, and revocation. The loopback API authenticates to the running app's permissions model. Its server ID is an instance binding, and loopback HTTP has no independent cryptographic server authentication.
+
+See the [privacy policy](PRIVACY.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [release checklist](RELEASE.md).
