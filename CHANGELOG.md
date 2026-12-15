@@ -4,6 +4,7 @@
 
 - Prepared the first stable version of the polished citation dialog, seven citation formats, and direct Zotero Desktop 10 saving.
 - Added public documentation, release artwork, GitHub Pages material, and Chrome Web Store submission instructions.
+- Added community support links to the citation dialog, About page, README, and GitHub Pages homepage. The Chrome Web Store rating link will appear once the official listing URL is available.
 - Fixed matching for abbreviated IEEE conference venues in Scholar when the full venue name and acronym identify the same proceedings.
 - Preserved citation formatting, browser permissions, and the security model.
 

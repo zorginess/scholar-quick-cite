@@ -297,6 +297,30 @@
   color: #5f6368;
 }
 
-.sqc-about-footer p {
+.sqc-popup .sqc-community {
+  flex-basis: 100%;
+  margin: 0;
+  color: #5f6368;
+  font-size: 12px;
+}
+
+.sqc-popup button.sqc-community-link {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  font: inherit;
+}
+
+.sqc-popup .sqc-community-link:hover {
+  text-decoration: underline;
+}
+
+.sqc-about-header p {
   margin: 12px 0 0;
+}
+
+.sqc-about-support {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #dadce0;
 }

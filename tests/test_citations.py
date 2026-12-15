@@ -213,5 +213,18 @@ class CitationTests(CrossrefFixture):
         expect(self.popup.get_by_role("link", name=doi)).to_have_attribute(
             "href", "https://doi.org/" + doi
         )
+        self.page.keyboard.press("Tab")
+        expect(self.popup.get_by_text("Detailed metadata")).to_be_focused()
+        self.page.keyboard.press("Tab")
+        expect(self.popup.get_by_role("button", name="About Scholar Quick Cite")).to_be_focused()
+        self.page.keyboard.press("Tab")
+        star = self.popup.get_by_role("link", name="Star on GitHub")
+        expect(star).to_be_focused()
+        community = self.popup.locator(".sqc-community")
+        expect(community).to_have_text("Like this extension? · ⭐ Star on GitHub", use_inner_text=True)
+        rating = community.locator(".sqc-community-link", has_text="Rate on Chrome")
+        expect(rating).to_have_count(1)
+        expect(rating).to_be_hidden()
+        self.assertTrue(self.popup.evaluate("(dialog) => dialog.scrollWidth <= dialog.clientWidth"))
         self.popup.get_by_text("Detailed metadata").click()
         expect(self.popup.locator(".sqc-crossref-fields")).to_contain_text("Ana María Rivera, Mei Chen")

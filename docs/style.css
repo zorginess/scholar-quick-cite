@@ -22,6 +22,8 @@ p { color: var(--muted); }
 .button { display: inline-block; border-radius: 6px; background: var(--accent); color: white; padding: 7px 13px; margin: 0 10px 6px 0; text-decoration: none; }
 .intro img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); }
 .details { border-top: 1px solid var(--line); padding-block: 23px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.community-support { border-top: 1px solid var(--line); padding-block: 23px; }
+.community-support a { display: inline-block; margin: 8px 14px 0 0; }
 footer { padding-block: 20px; color: var(--muted); border-top: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 import { findMatch, crossrefRequestUrl } from './crossref-match.js';
 import { formatCitation } from './citation-styles.js';
+import { projectUrl } from './project-links.js';
 import { zoteroItem } from './zotero.js';
 
 const CROSSREF_CONTACT = ''; // A public maintainer email enables Crossref's polite pool.
@@ -176,5 +177,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === 'open-about') {
     chrome.runtime.openOptionsPage().then(() => sendResponse(true), () => sendResponse(false));
     return true;
+  }
+  if (message?.type === 'get-project-links') {
+    sendResponse({ source: Boolean(projectUrl('source')), store: Boolean(projectUrl('store')) });
+    return;
+  }
+  if (message?.type === 'open-project-link') {
+    const url = projectUrl(message.kind);
+    if (url) {
+      chrome.tabs.create({ url }).then(() => sendResponse(true), () => sendResponse(false));
+      return true;
+    }
+    sendResponse(false);
   }
 });

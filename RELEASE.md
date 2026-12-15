@@ -20,16 +20,16 @@ python tools/audit_release.py
 
 The packager includes a fixed set of extension files, upstream license notices, the privacy policy and the 128-pixel icon. Test tools, benchmark data, developer configuration, website sources and promotional assets stay outside the ZIP. The source repository is the corresponding source for the release.
 
-Two v1.0.0 builds matched byte for byte, and release and vendor checksums verified. The current release audit passed. Earlier release preparation also reproduced the offline 63-case benchmark and found no matching secrets in its Gitleaks scan. The Chromium regression suite uses local fixtures. Regular Chrome on live Scholar and the first-time Zotero permission and import flows remain manual acceptance checks.
+The [acceptance record](RELEASE_ACCEPTANCE.md) identifies the current candidate and records the automated and manual results. The Chromium regression suite uses local fixtures.
 
-Use the [acceptance record](RELEASE_ACCEPTANCE.md) to record the exact build, observations, and any failed checks before publishing.
+For the additional secret scan, run `gitleaks git --redact=100 --log-opts='--branches --tags' .` and `gitleaks dir --redact=100` against a copy of the files intended for publication.
 
 ## Manual acceptance in regular Chrome
 
 1. Extract the final ZIP and install it using **Load unpacked** in a clean Chrome profile. Verify the icon, version 1.0.0, and extension permissions on `chrome://extensions`.
 2. Open a live public Google Scholar author profile. Check that **Cite** appears once per publication after **Show more** and sorting. Open one known published work and one unmatched work. Check Crossref status, DOI navigation and copying, and full available authors in **Detailed metadata**.
 3. Switch through all seven formats and both GOST languages. Check original titles, author order, italics and scientific notation. Test rich and plain clipboard paste and inspect both download files. Narrow the window, tab through the two action rows, and test Escape and outside click.
-4. From About, activate **Source code** with the keyboard and verify it opens the confirmed GitHub repository. The Chrome Web Store button stays hidden until the official listing URL is verified.
+4. In the citation dialog and on the About page, activate **Star on GitHub** with the keyboard and verify it opens the official repository in a separate tab. Confirm the Chrome rating action is absent from both views and their tab order for this candidate.
 5. In a disposable Zotero Desktop 10+ library, test the first Chrome localhost prompt and Zotero authorization prompt. Save a record, rename it and retry to check duplicate detection by DOI. Test permission refusal, Zotero closed, and file import for both BibTeX and RIS. Use the published DOI example in the [Store worksheet](STORE_LISTING.md#reviewer-instructions).
 6. Verify the extracted package matches the checksum and record the Chrome version, Zotero version, and acceptance results. The documented automated browser tests use fixtures and mocked external responses.
 
@@ -44,19 +44,15 @@ Use the [acceptance record](RELEASE_ACCEPTANCE.md) to record the exact build, ob
 Run these only after acceptance and explicit authorization. Enter GitHub credentials only through the GitHub CLI browser flow.
 
 ```sh
-git switch phase3-citation-engine
-python tools/audit_release.py
-git add -- .gitignore .github/ISSUE_TEMPLATE \
-  README.md CHANGELOG.md LICENSE PRIVACY.md SECURITY.md RELEASE.md RELEASE_ACCEPTANCE.md \
-  STORE_LISTING.md OFFICIAL_DISTRIBUTION.md METADATA_SOURCES.md THIRD_PARTY_NOTICES.md \
-  manifest.json about.html about.js background.js citation-record.js citation-styles.js \
-  content.css content.js crossref-match.js project-links.js zotero-save.html zotero-save.js zotero.js \
-  assets benchmark docs release-assets tests tools vendor
-git diff --cached --name-status
-git diff --cached --check -- . ':(exclude)vendor/**'
-git commit -m "Prepare Scholar Quick Cite v1.0.0"
 git switch main
-git merge --ff-only phase3-citation-engine
+python tools/audit_release.py
+git add -- about.html background.js content.js content.css README.md CHANGELOG.md RELEASE.md RELEASE_ACCEPTANCE.md \
+  docs/index.html docs/style.css docs/assets/about-community-support.png \
+  docs/assets/citation-dialog.png docs/assets/gost-dialog.png \
+  tests/test_citations.py tests/test_security.py tools/capture_release_assets.py
+git diff --cached --name-status
+git diff --cached --check
+git commit -m "Finish Scholar Quick Cite v1.0.0 release preparation"
 python tools/audit_release.py
 
 gh auth login --hostname github.com --git-protocol https --web
@@ -77,7 +73,11 @@ git -c push.followTags=false push -u origin main
 
 Run commands in order and stop on any error. Inspect the remote refs before pushing. If the dry run reports divergence, inspect the histories before proceeding. Push only the named branch and release tag. Local tool checkpoint refs can contain development snapshots and must stay local.
 
-After pushing `main`, an authorized repository administrator can create the GitHub Pages site from `/docs` using these commands. If Pages is already configured, inspect the current configuration with the GET command before making any change. The equivalent dashboard setting is **Settings → Pages → Deploy from a branch → main → /docs**. [GitHub Pages REST API](https://docs.github.com/en/rest/pages/pages#create-a-github-pages-site)
+After pushing `main`, an authorized repository administrator can deploy GitHub Pages from `/docs`. First check whether a site already exists. Use the POST command only if the GET returns HTTP 404. The equivalent dashboard setting is **Settings → Pages → Deploy from a branch → main → /docs**. [GitHub Pages REST API](https://docs.github.com/en/rest/pages/pages#create-a-github-pages-site)
+
+```sh
+gh api "repos/$sqc_public_repo/pages" --jq '{status, html_url, source}'
+```
 
 ```sh
 gh api --method POST "repos/$sqc_public_repo/pages" --input - <<'JSON'
@@ -86,7 +86,7 @@ JSON
 gh api "repos/$sqc_public_repo/pages" --jq '{status, html_url, source}'
 ```
 
-When GitHub reports a successful build, check the deployed homepage and privacy policy, and open the support link. Use the reported Pages address if it differs from the default below.
+When GitHub reports a successful build, check the deployed homepage and privacy policy, and open **Star on GitHub** and the Issues support page. Use the Pages address returned by GitHub.
 
 ```sh
 curl -fsSL https://zorginess.github.io/scholar-quick-cite/ -o /dev/null
@@ -96,12 +96,15 @@ curl -fsSL https://github.com/zorginess/scholar-quick-cite/issues -o /dev/null
 
 In repository settings, enable **Private vulnerability reporting** and available secret-scanning and push-protection controls. Protect `main` and `v*` tags with rulesets that allow the authorized maintainer to release. [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
 
-Build from the clean main branch, verify the result, then create the tag and release.
+Build from the committed main branch, verify the result against the accepted checksum, then create the tag and release. The original app icon PNG can stay untracked.
 
 ```sh
 git status --short
+git diff --exit-code HEAD --
 python tools/package_release.py --output-dir dist
 (cd dist && shasum -a 256 -c scholar-quick-cite-1.0.0.zip.sha256)
+test "$(cut -d ' ' -f 1 dist/scholar-quick-cite-1.0.0.zip.sha256)" = \
+  "f3326352a50aa88fa541c708000c6ea38ba3b190485a00dbea5b5c5e471f7893"
 git tag -a v1.0.0 -m "Scholar Quick Cite v1.0.0"
 git push origin refs/tags/v1.0.0
 gh release create v1.0.0 \
@@ -112,4 +115,4 @@ gh release create v1.0.0 \
 
 [GitHub release command](https://cli.github.com/manual/gh_release_create)
 
-Follow the [Chrome Web Store draft and Unlisted distribution steps](STORE_LISTING.md#draft-and-unlisted-distribution). Submission for review and release of the approved item require maintainer approval. Once the official listing exists, record its verified URL and extension ID in the distribution policy.
+Follow the [Chrome Web Store draft and Unlisted distribution steps](STORE_LISTING.md#draft-and-unlisted-distribution). Submission for review and release of the approved item require maintainer approval. Once the official listing exists, record its verified URL and extension ID in the distribution policy, add **⭐ Rate on the Chrome Web Store** to the README, and set `chrome_web_store_url` in `docs/_config.yml`. Set `store` in `project-links.js` to the verified listing URL for the next extension build. Keep the published v1.0.0 artifacts tied to their accepted checksum.

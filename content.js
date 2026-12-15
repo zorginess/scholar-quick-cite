@@ -197,6 +197,26 @@
   });
   const footer = element('footer', 'sqc-footer');
   footer.append(metadataPanel, about);
+  const community = element('p', 'sqc-community', 'Like this extension?');
+  community.hidden = true;
+  const communityLinks = [
+    ['source', 'Star on GitHub', '· ⭐ '],
+    ['store', 'Rate on Chrome', '· '],
+  ].map(([kind, title, prefix]) => {
+    const link = action('sqc-community-link', title, (event) => {
+      if (event.isTrusted) {
+        chrome.runtime.sendMessage({ type: 'open-project-link', kind }).catch(() => {});
+      }
+    });
+    link.setAttribute('role', 'link');
+    const decoration = element('span', '', prefix);
+    decoration.setAttribute('aria-hidden', 'true');
+    link.prepend(decoration);
+    link.hidden = true;
+    community.append(' ', link);
+    return [kind, link];
+  });
+  footer.append(community);
   popup.append(header, label, languageLabel, preview, actions, secondaryActions, feedback, doiRow, crossref, footer);
   document.body.append(popup);
 
@@ -376,6 +396,13 @@
       activeButton = null;
       lookupId += 1;
       previewId += 1;
+    } else if (community.hidden) {
+      chrome.runtime.sendMessage({ type: 'get-project-links' }).then((links) => {
+        for (const [kind, link] of communityLinks) {
+          link.hidden = !links?.[kind];
+        }
+        community.hidden = communityLinks.every(([, link]) => link.hidden);
+      }).catch(() => {});
     }
   });
 

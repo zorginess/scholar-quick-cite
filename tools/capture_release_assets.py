@@ -37,12 +37,19 @@ def capture_extension():
         expect(fixture.section).to_have_attribute("data-state", "success")
         copy = fixture.popup.get_by_role("button", name="Copy citation")
         expect(copy).to_be_enabled()
+        expect(fixture.popup.get_by_role("link", name="Star on GitHub")).to_be_visible()
         fixture.page.screenshot(path=ROOT / "docs/assets/citation-dialog.png")
         fixture.popup.get_by_label("Citation format").select_option("gost")
         fixture.popup.get_by_label("GOST language").select_option("ru")
         expect(fixture.popup.get_by_role("region", name="Citation preview")).to_contain_text("С. 45–61")
         expect(copy).to_be_enabled()
         fixture.page.screenshot(path=ROOT / "docs/assets/gost-dialog.png")
+        with fixture.context.expect_page() as opened:
+            fixture.popup.get_by_role("button", name="About Scholar Quick Cite").click()
+        about = opened.value
+        about.set_viewport_size({"width": 720, "height": 320})
+        expect(about.get_by_role("button", name="Star on GitHub")).to_be_visible()
+        about.screenshot(path=ROOT / "docs/assets/about-community-support.png")
     finally:
         fixture.doCleanups()
         CrossrefFixture.doClassCleanups()

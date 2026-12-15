@@ -46,6 +46,10 @@ For older versions or file-based workflows, download **BibTeX** or **RIS**, then
 
 [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [Metadata evaluation](METADATA_SOURCES.md)
 
+## Enjoying Scholar Quick Cite?
+
+- [⭐ Star on GitHub](https://github.com/zorginess/scholar-quick-cite)
+
 ## Report a bug or suggest an improvement
 
 On GitHub, choose **Bug report** or **Feature request**. Include the extension and browser versions and concise reproduction steps. Use public example records where possible and redact private profile, library, or credential details. [Project issues](https://github.com/zorginess/scholar-quick-cite/issues) · [Private security reporting instructions](SECURITY.md)
